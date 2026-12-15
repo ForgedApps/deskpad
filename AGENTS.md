@@ -6,6 +6,10 @@ AppBar, shows today's Google Calendar events (with tomorrow's early ones), keeps
 Workflowy-style outline of notes and tasks, captures notes from anywhere with
 Ctrl+Space, and throws a full-screen alert two minutes before a meeting.
 
+Deskpad's definition of done includes [merging verified GitHub pull
+requests](#github-pull-requests) and, for desktop app changes, a verified
+[local Windows update](#local-windows-delivery).
+
 ## Layout
 
 | Path | What |
@@ -72,12 +76,11 @@ and the checks; `.codeden/VISION.md` holds the goals and protected areas the
 factory works against. `.github/workflows/ci.yml` runs the same checks on every
 pull request (Windows runner).
 
-- **Never launch the native app from a session.** Sessions run in parallel, and
-  only one Deskpad may run (it owns the right edge and Ctrl+Space). It also
-  reads and writes the user's real data in `%APPDATA%\com.jgentes.deskpad\`
-  whatever worktree it was built from. Test UI in the browser on the Vite dev
-  server with a mocked `__TAURI_INTERNALS__` (see "Working on it"), and leave
-  `npm run tauri dev`, `npm run tauri build` and the installer to the user.
+- **Routine agent work stays isolated.** Test UI on the Vite dev server with
+  a mocked `__TAURI_INTERNALS__` (see "Working on it"). Only one Deskpad can
+  own the screen edge and Ctrl+Space, and every native build uses the same
+  `%APPDATA%\com.jgentes.deskpad\` on that Windows account. Once desktop
+  changes pass their checks, use the local Windows delivery procedure below.
 - The Vite dev server uses port 1420 with `strictPort`, so only one session at
   a time can run it. If it is taken, say so; don't change the port.
 - `cloud`'s `npm test` and `npm run test:desktop` use fixed ports 8799/8798,
@@ -91,6 +94,19 @@ pull request (Windows runner).
   minutes and a few GB under `src-tauri/target`; that is expected.
 - Credentials are set up through real sign-in flows (browser + loopback,
   OAuth), never by asking the user to paste a token or key.
+
+### GitHub pull requests
+
+Merge verified Deskpad pull requests into `main` as part of delivery. In
+Mira's Deskpad workspace, the founder authorizes these merges without a
+separate approval. Review the full diff, confirm the PR is ready and in
+scope, and verify the relevant checks against its current head commit.
+
+Wait for in-progress checks. Follow GitHub's branch rules and required reviews.
+Resolve in-scope failures or conflicts and verify the updated head before
+merging. Use the checked head SHA (`gh pr merge --match-head-commit <sha>`),
+then confirm GitHub marks the PR as merged. Report the PR and merge commit,
+or the specific blocker if it cannot be merged.
 
 ## Packaged-app sandboxes (why data once "reverted")
 
@@ -169,6 +185,43 @@ If you add a new persisted file, use `load_json` and `write_atomic`.
 Double-clicking it must install **without any interaction**: no wizard pages,
 no "create desktop shortcut" or "launch app" checkboxes, no "app is running"
 dialog. It closes a running Deskpad, copies the new build, and relaunches it.
+
+### Local Windows delivery
+
+Every task that changes the Deskpad desktop app includes local delivery on the
+founder's Windows PC by default. This applies to Mira tasks in this workspace
+and its worktrees. Follow any explicit instruction to defer installation. For
+documentation-only, cloud-only, and web-only changes, run the relevant checks.
+
+1. Build on an authorized Windows host from the exact checked local commit.
+   Start from the latest delivered source so the update keeps earlier local
+   fixes. Check the installed version and increment `src-tauri/tauri.conf.json`
+   for the new build. Run `npm ci` and `npm run tauri build` from a clean
+   checkout of the commit. For a WSL worktree, an isolated Windows staging
+   directory containing an archive of the commit also works. Keep WSL
+   automount and interop settings as configured.
+2. Keep the NSIS installer and its SHA-256 with the delivery record under
+   `%LOCALAPPDATA%\Deskpad-delivery\<version>\`. Launch that exact installer
+   through Explorer on the founder's Windows account, outside any packaged-app
+   sandbox. Use the ordinary current-user update. Let the installer close and
+   relaunch Deskpad, keeping the existing app data in place.
+3. Verify that one relaunched Deskpad process is running from
+   `%LOCALAPPDATA%\Deskpad\deskpad.exe` at the expected version. Extract
+   `deskpad.exe` from the exact installer and compare its SHA-256 with the
+   installed executable. Tauri sets an NSIS bundle marker in the installer
+   payload, so the loose release executable can have a different hash. Record
+   and report the source commit, running version, installer path and hash,
+   and verification results.
+4. Keep the delivered source in the primary local Deskpad checkout so future
+   Mira tasks inherit the code and these instructions. When the primary branch
+   is an ancestor of the delivery commit and its checkout is clean, advance
+   it with a fast-forward. Preserve other work if integration is needed.
+
+If installation or verification is blocked, report local delivery as pending
+and provide the built installer if available. Release publication, manual CI
+dispatch, deployment and production changes require separate authorization.
+
+### Installer implementation
 
 This is done with `bundle.windows.nsis.template = "nsis/installer.nsi"`, a
 copy of Tauri's stock template with four changes, all marked `; Deskpad:`:
