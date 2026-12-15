@@ -1,9 +1,9 @@
-// Workflowy-style outline: every row is a note by default, becomes a task via
-// a marker (`- `, `[]`, `/task`) or Ctrl+Enter, and nests to any depth under
-// the row above it with Tab. Rows are stored in pre-order (a row is followed by
-// all of its descendants); `normalize` restores that after a load. The frontend
-// owns ordering; after every change the whole list is sent to the backend with
-// `set_items`.
+// Workflowy-style outline: rows start as notes unless marked as tasks (`- `,
+// `[]`, `/task`). Enter continues the current row's type, Ctrl+Enter toggles
+// it, and Tab nests a row under the one above it. Rows are stored in pre-order
+// (a row is followed by all of its descendants); `normalize` restores that
+// after a load. The frontend owns ordering and sends the whole list to the
+// backend with `set_items` after every change.
 //
 // Text is plain with a Markdown subset for formatting (see `renderInline`):
 // a row shows the formatting while it isn't being edited and the raw markers
@@ -199,7 +199,7 @@ function spliceBlock(id: number): Item[] {
   return items.splice(i, blockEnd(id) - i + 1);
 }
 
-function newItem(text: string, parent: number | null, kind: "note" | "task" = "note"): Item {
+function newItem(text: string, parent: number | null, kind: Item["kind"]): Item {
   return { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), text, kind, done: false, parent, created_at: Math.floor(Date.now() / 1000), done_at: null, schedule: null };
 }
 
@@ -647,7 +647,7 @@ function onKey(e: KeyboardEvent, it: Item, txt: HTMLElement) {
       // With children showing, the new row becomes the first child; otherwise
       // it follows the whole block as a sibling.
       const hasChildren = items[i + 1]?.parent === it.id && !collapsed.has(it.id);
-      const next = newItem(after, hasChildren ? it.id : it.parent);
+      const next = newItem(after, hasChildren ? it.id : it.parent, it.kind);
       items.splice(hasChildren ? i + 1 : blockEnd(it.id) + 1, 0, next);
       pendingFocus = { id: next.id, caret: 0 };
       scheduleSave();
